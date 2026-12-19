@@ -1,0 +1,13 @@
+-- Claim codes for the 10 sample barbers (development only).
+-- Run once after the barber_claims migration. Also included in seed.sql for fresh databases.
+insert into public.barber_claim_codes (code, barber_id) values
+  ('IMRAN-4821',  'b0000000-0000-4000-8000-000000000001'),
+  ('RAHUL-7359',  'b0000000-0000-4000-8000-000000000002'),
+  ('VIKRAM-2164', 'b0000000-0000-4000-8000-000000000003'),
+  ('ARJUN-9037',  'b0000000-0000-4000-8000-000000000004'),
+  ('SAMEER-5512', 'b0000000-0000-4000-8000-000000000005'),
+  ('DEV-6648',    'b0000000-0000-4000-8000-000000000006'),
+  ('NIKHIL-3095', 'b0000000-0000-4000-8000-000000000007'),
+  ('FAISAL-8270', 'b0000000-0000-4000-8000-000000000008'),
+  ('KARAN-1743',  'b0000000-0000-4000-8000-000000000009'),
+  ('ADITYA-4406', 'b0000000-0000-4000-8000-000000000010');
