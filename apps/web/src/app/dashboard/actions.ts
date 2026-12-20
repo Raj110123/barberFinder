@@ -35,3 +35,14 @@ export async function updateProfile(
   revalidatePath(`/barbers/${barberId}`);
   return { error: null };
 }
+
+// Barber creates a single-use confirm link for one photo. Returns the secret token.
+export async function createConfirmLink(
+  photoId: string,
+  phone: string,
+): Promise<{ error: string | null; token: string | null }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_confirm_link", { p_photo_id: photoId, p_phone: phone });
+  if (error) return { error: error.message, token: null };
+  return { error: null, token: data as string };
+}
