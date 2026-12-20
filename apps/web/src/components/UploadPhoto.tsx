@@ -109,7 +109,7 @@ export function UploadPhoto({ barberId, styles, hasShop }: Props) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {!hasShop && (
-        <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-bone">
+        <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-fg">
           You&apos;re not linked to a shop yet, so photos can&apos;t be location-verified. You can still upload them.
         </p>
       )}
@@ -120,7 +120,7 @@ export function UploadPhoto({ barberId, styles, hasShop }: Props) {
         accept="image/jpeg,image/png,image/webp"
         capture="environment"
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        className="block text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-char file:px-4 file:py-2 file:text-bone hover:file:bg-line"
+        className="block text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-4 file:py-2 file:text-fg hover:file:bg-line"
       />
 
       <div>
@@ -164,7 +164,7 @@ export function UploadPhoto({ barberId, styles, hasShop }: Props) {
         </button>
         {status && <span className="text-sm text-muted">{status}</span>}
       </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </form>
   );
 }

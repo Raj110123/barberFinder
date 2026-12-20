@@ -3,7 +3,8 @@
 // Barbers edit their own name, bio and Instagram (the only columns they're allowed to update).
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { updateProfile } from "@/app/dashboard/actions";
+import { errorMessage, withTimeout } from "@/lib/withTimeout";
 
 interface Props {
   barber: { id: string; name: string; bio: string | null; instagram_handle: string | null };
@@ -21,17 +22,21 @@ export function BarberProfileForm({ barber }: Props) {
     e.preventDefault();
     setBusy(true);
     setMessage(null);
-    const { error } = await createClient()
-      .from("barbers")
-      .update({
-        name: name.trim(),
-        bio: bio.trim() || null,
-        instagram_handle: instagram.trim().replace(/^@/, "") || null,
-      })
-      .eq("id", barber.id);
-    setBusy(false);
-    setMessage(error ? error.message : "Saved");
-    if (!error) router.refresh();
+    try {
+      const { error } = await withTimeout(
+        updateProfile(barber.id, {
+          name: name.trim(),
+          bio: bio.trim() || null,
+          instagram_handle: instagram.trim().replace(/^@/, "") || null,
+        }),
+      );
+      setMessage(error ?? "Saved");
+      if (!error) router.refresh();
+    } catch (e) {
+      setMessage(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

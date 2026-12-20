@@ -1,165 +1,201 @@
 @import "tailwindcss";
 
-/* ── Theme: dark, premium barbershop ───────────────────────── */
+/* ── Theme: clean, light marketplace ───────────────────────── */
 @theme {
-  --color-ink: #0c0b0a;          /* page background */
-  --color-coal: #151311;         /* cards, inputs */
-  --color-char: #1e1b18;         /* raised surfaces */
-  --color-line: #2e2925;         /* borders */
-  --color-bone: #f3ede4;         /* main text */
-  --color-muted: #a39a8d;        /* secondary text */
-  --color-brass: #c9a25b;        /* accent */
-  --color-brass-light: #e3c27f;
-  --color-ok: #6cc196;
-  --color-warn: #e3a64e;
+  --color-canvas: #ffffff;       /* page background */
+  --color-surface: #ffffff;      /* cards */
+  --color-subtle: #f5f5f3;       /* tiles, soft panels */
+  --color-line: #e7e5e1;         /* borders */
+  --color-fg: #141414;           /* main text */
+  --color-muted: #6b6b6b;        /* secondary text */
+  --color-accent: #5b3fd9;       /* our accent (violet) */
+  --color-accent-dark: #4a31bd;
+  --color-accent-soft: #f1edff;
+  --color-ok: #0d7a4b;
+  --color-ok-soft: #e7f5ee;
+  --color-warn: #b06a00;
 
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-dm), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dm), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 body {
-  background: var(--color-ink);
-  color: var(--color-bone);
+  background: var(--color-canvas);
+  color: var(--color-fg);
 }
 ::selection {
-  background: var(--color-brass);
-  color: var(--color-ink);
+  background: var(--color-accent-soft);
 }
 
-/* Reusable pieces. In the components layer so Tailwind utilities can still override them. */
 @layer components {
   .field {
     width: 100%;
-    border-radius: 0.7rem;
+    border-radius: 0.75rem;
     border: 1px solid var(--color-line);
-    background: var(--color-coal);
-    color: var(--color-bone);
-    padding: 0.75rem 0.95rem;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    padding: 0.8rem 1rem;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
   .field::placeholder {
-    color: color-mix(in srgb, var(--color-muted) 70%, transparent);
+    color: #9a9a9a;
   }
   .field:focus {
     outline: none;
-    border-color: var(--color-brass);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brass) 22%, transparent);
+    border-color: var(--color-fg);
+    box-shadow: 0 0 0 3px rgb(20 20 20 / 0.06);
   }
 
+  /* Solid black button */
   .btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 0.7rem;
-    background: var(--color-brass);
-    color: var(--color-ink);
+    border-radius: 0.75rem;
+    background: var(--color-fg);
+    color: #fff;
     font-weight: 600;
-    padding: 0.75rem 1.3rem;
+    padding: 0.8rem 1.3rem;
     transition: background 0.15s, transform 0.15s;
   }
   .btn-primary:hover {
-    background: var(--color-brass-light);
+    background: #2b2b2b;
   }
   .btn-primary:active {
     transform: translateY(1px);
   }
   .btn-primary:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
+  /* Outlined violet button (sits on thumbnails) */
+  .btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+    background: #fff;
+    color: var(--color-accent);
+    font-weight: 600;
+    padding: 0.55rem 1.1rem;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.06);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-accent:hover {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+  }
+
+  /* Outlined neutral button */
   .btn-ghost {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 0.7rem;
+    border-radius: 0.75rem;
     border: 1px solid var(--color-line);
-    color: var(--color-bone);
-    font-weight: 500;
-    padding: 0.75rem 1.3rem;
+    background: #fff;
+    color: var(--color-fg);
+    font-weight: 600;
+    padding: 0.8rem 1.3rem;
     transition: border-color 0.15s, background 0.15s;
   }
   .btn-ghost:hover {
-    border-color: var(--color-brass);
-    background: color-mix(in srgb, var(--color-brass) 8%, transparent);
+    border-color: var(--color-fg);
   }
   .btn-ghost:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
   }
 
   .card {
-    background: var(--color-coal);
+    background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 1.1rem;
+    border-radius: 1rem;
   }
 
+  /* Rounded chip (style tags) */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     border-radius: 999px;
     border: 1px solid var(--color-line);
-    padding: 0.4rem 0.9rem;
+    background: #fff;
+    padding: 0.45rem 0.95rem;
     font-size: 0.875rem;
-    color: var(--color-bone);
+    color: var(--color-fg);
     transition: border-color 0.15s, background 0.15s, color 0.15s;
   }
   .chip:hover {
-    border-color: color-mix(in srgb, var(--color-brass) 60%, transparent);
+    border-color: var(--color-fg);
   }
   .chip-active {
-    border-color: var(--color-brass);
-    background: var(--color-brass);
-    color: var(--color-ink);
+    border-color: var(--color-fg);
+    background: var(--color-fg);
+    color: #fff;
+  }
+
+  /* Uppercase, letter-spaced filter pill */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    border: 1px solid #cfccc6;
+    background: #fff;
+    padding: 0.7rem 1.4rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-fg);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  .pill:hover {
+    border-color: var(--color-fg);
+  }
+  .pill-active {
+    border-color: var(--color-fg);
+    background: var(--color-fg);
+    color: #fff;
   }
 
   .eyebrow {
     font-size: 0.72rem;
-    letter-spacing: 0.22em;
+    font-weight: 600;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-brass);
+    color: var(--color-muted);
   }
 }
 
-/* Barber-pole stripe used in the logo mark and accents. */
+/* Barber-pole stripe used in the logo mark. */
 .barber-pole {
-  background: repeating-linear-gradient(
-    -45deg,
-    #b3362d 0 6px,
-    #f3ede4 6px 12px,
-    #27468a 12px 18px,
-    #f3ede4 18px 24px
-  );
-  background-size: 34px 34px;
-  animation: pole 2.4s linear infinite;
-}
-@keyframes pole {
-  to {
-    background-position: 0 34px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .barber-pole {
-    animation: none;
-  }
+  background: repeating-linear-gradient(-45deg, #c8372d 0 5px, #fff 5px 10px, #2a4c9a 10px 15px, #fff 15px 20px);
 }
 
 /* Soft fade-up for page sections. */
 .rise {
-  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
   }
 }

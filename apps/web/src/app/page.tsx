@@ -1,145 +1,158 @@
-// Home: hero search, live stats, how it works, what "verified" means, barber call-to-action.
+// Home: one centred column (same structure as /search).
+// Hero search → browse by style → trust strip → top barbers per popular style → barber banner.
 import Link from "next/link";
-import { SearchForm } from "@/components/SearchForm";
+import { ListingCard } from "@/components/ListingCard";
 import { ScissorsIcon } from "@/components/StyleArt";
-import { DEFAULT_LOCATION } from "@/lib/constants";
+import { StyleTile } from "@/components/StyleTile";
+import { DEFAULT_RADIUS_KM } from "@/lib/constants";
+import { getOrigin } from "@/lib/location";
+import { getPhotoUrls } from "@/lib/photos";
+import { latestPhotos, searchBarbers } from "@/lib/search";
+import { CATEGORIES, styleImage } from "@/lib/styles";
 import { createClient } from "@/lib/supabase/server";
 
-const POPULAR = ["low-taper", "skin-fade", "textured-crop", "mid-fade", "buzz-cut", "beard-trim", "mullet"];
+const ROW_STYLES = ["low-taper", "skin-fade", "mid-fade", "textured-crop", "buzz-cut", "crew-cut", "french-crop", "pompadour", "quiff", "mullet", "beard-trim", "line-up"];
+const FEATURED = ["low-taper", "skin-fade", "textured-crop"];
+const PER_SECTION = 2;
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const [{ data: styles }, { count: barberCount }, { count: photoCount }] = await Promise.all([
-    supabase.from("styles").select("slug, name").order("name"),
-    supabase.from("barbers").select("*", { count: "exact", head: true }),
-    supabase.from("photos").select("*", { count: "exact", head: true }), // visitors only see verified photos
-  ]);
-  const popular = POPULAR.map((slug) => styles?.find((s) => s.slug === slug)).filter(Boolean) as { slug: string; name: string }[];
+  const origin = await getOrigin();
+  const { data: styleRows } = await supabase.from("styles").select("id, slug, name").order("name");
+  const styles = (styleRows ?? []) as { id: string; slug: string; name: string }[];
+  const bySlug = new Map(styles.map((s) => [s.slug, s]));
 
-  const stats = [
-    { value: barberCount ?? 0, label: "barbers listed" },
-    { value: photoCount ?? 0, label: "verified cuts" },
-    { value: styles?.length ?? 0, label: "styles to search" },
-  ];
+  const sections = await Promise.all(
+    FEATURED.map(async (slug) => {
+      const style = bySlug.get(slug);
+      if (!style) return null;
+      const { results } = await searchBarbers(supabase, { styleSlug: slug, lat: origin.lat, lng: origin.lng, radiusKm: DEFAULT_RADIUS_KM });
+      const top = results.slice(0, PER_SECTION);
+      const thumbs = await latestPhotos(supabase, { barberIds: top.map((r) => r.barberId), styleId: style.id, perBarber: 4 });
+      return { style, top, total: results.length, thumbs };
+    }),
+  );
+  const urls = await getPhotoUrls(
+    supabase,
+    sections.flatMap((s) => (s ? [...s.thumbs.values()].flat().map((p) => p.image_path) : [])),
+  );
 
   return (
-    <main>
-      {/* ── Hero ───────────────────────────────────────── */}
-      <section className="relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(60% 55% at 12% 0%, rgb(201 162 91 / 0.16), transparent 70%), radial-gradient(45% 45% at 95% 20%, rgb(179 54 45 / 0.12), transparent 70%)",
-          }}
-        />
-        <div className="relative mx-auto max-w-6xl px-5 pb-20 pt-16 md:pt-24">
-          <div className="rise max-w-3xl">
-            <span className="eyebrow inline-flex items-center gap-2 rounded-full border border-brass/30 px-3 py-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-brass" /> {DEFAULT_LOCATION.label.split(", ").pop()} · Early access
-            </span>
-            <h1 className="mt-6 font-display text-5xl leading-[1.04] tracking-tight md:text-7xl">
-              Find the barber who&apos;s <em className="text-brass">already nailed</em> your cut.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted">
-              Search by haircut, not by salon. Every photo is taken at the shop and confirmed by the customer, so you see
-              what a barber actually does before you sit in the chair.
-            </p>
-          </div>
+    <main className="mx-auto max-w-5xl px-5">
+      {/* ── Hero ───────────────────────────────────── */}
+      <section className="pb-10 pt-12 md:pt-16">
+        <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight md:text-6xl">
+          Find a barber who&apos;s already nailed your cut.
+        </h1>
+        <p className="mt-4 max-w-2xl text-lg text-muted">
+          Search by haircut, not by salon. See each barber&apos;s verified work before you sit in the chair.
+        </p>
 
-          <div className="rise card mt-10 max-w-4xl p-4 shadow-2xl shadow-black/40 md:p-5" style={{ animationDelay: "80ms" }}>
-            <SearchForm styles={styles ?? []} />
-          </div>
-
-          <div className="rise mt-6 flex flex-wrap items-center gap-2" style={{ animationDelay: "160ms" }}>
-            <span className="mr-1 text-sm text-muted">Popular:</span>
-            {popular.map((s) => (
-              <Link key={s.slug} href={`/search?style=${s.slug}`} className="chip">
-                {s.name}
-              </Link>
-            ))}
-          </div>
-
-          <dl className="rise mt-14 grid max-w-2xl grid-cols-3 gap-6 border-t border-line pt-8" style={{ animationDelay: "240ms" }}>
-            {stats.map((s) => (
-              <div key={s.label} className="flex flex-col-reverse">
-                <dt className="mt-1 text-sm text-muted">{s.label}</dt>
-                <dd className="font-display text-4xl text-bone md:text-5xl">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <form action="/search" className="relative mt-8">
+          <input
+            name="q"
+            placeholder="Which haircut do you want? e.g. low taper"
+            aria-label="Search a haircut"
+            className="h-16 w-full rounded-xl border-2 border-line bg-white pl-6 pr-36 text-lg placeholder:text-[#9a9a9a] focus:border-fg focus:outline-none"
+          />
+          <button className="btn-primary absolute right-2 top-2 h-12 px-6">Search</button>
+        </form>
+        <p className="mt-3 text-sm text-muted">
+          📍 Showing barbers near <span className="font-medium text-fg">{origin.label}</span>. Change it from the location box at the top.
+        </p>
       </section>
 
-      {/* ── How it works ───────────────────────────────── */}
-      <section className="border-t border-line/70 bg-coal/40">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <p className="eyebrow">How it works</p>
-          <h2 className="mt-3 max-w-xl font-display text-4xl tracking-tight">No more haircut roulette.</h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {[
-              { n: "01", t: "Pick your cut", d: "Low taper, skin fade, textured crop… plus your hair type, because a fade on curly hair isn't a fade on straight hair." },
-              { n: "02", t: "Compare real work", d: "Barbers near you, ranked by how well they do that exact style, with their verified photos side by side." },
-              { n: "03", t: "Walk in confident", d: "Get directions to the shop the barber is at today. If they move, their portfolio moves with them." },
-            ].map((s) => (
-              <div key={s.n} className="card p-6">
-                <span className="font-display text-3xl text-brass">{s.n}</span>
-                <h3 className="mt-4 text-lg font-semibold">{s.t}</h3>
-                <p className="mt-2 text-muted">{s.d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── What "verified" means ──────────────────────── */}
-      <section className="border-t border-line/70">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1fr_1.2fr] md:items-center">
-          <div>
-            <p className="eyebrow">Trust, built in</p>
-            <h2 className="mt-3 font-display text-4xl tracking-tight">
-              What <span className="text-ok">✓ Verified</span> means.
-            </h2>
-            <p className="mt-4 text-muted">
-              Anyone can post a nice photo. A verified photo had to pass two checks we don&apos;t let anyone skip, not
-              even the barber.
-            </p>
-          </div>
-          <ul className="space-y-3">
-            {[
-              { icon: "📍", t: "Taken at the shop", d: "The photo's location is checked against the barber's shop. Not an old Instagram pic." },
-              { icon: "✓", t: "Confirmed by the customer", d: "The person in the chair confirms it's their cut. No stolen or staged photos." },
-              { icon: "★", t: "Rated per style", d: "A barber great at fades isn't automatically great at scissor work. Ratings are per haircut." },
-            ].map((s) => (
-              <li key={s.t} className="card flex gap-4 p-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-char text-brass ring-1 ring-line">{s.icon}</span>
-                <div>
-                  <div className="font-semibold">{s.t}</div>
-                  <div className="text-sm text-muted">{s.d}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ── For barbers ────────────────────────────────── */}
-      <section className="border-t border-line/70">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <div className="card relative overflow-hidden p-8 md:p-12">
-            <div className="barber-pole absolute inset-y-0 right-0 w-2 opacity-80" aria-hidden />
-            <ScissorsIcon className="h-10 w-10 text-brass" />
-            <h2 className="mt-5 max-w-2xl font-display text-4xl tracking-tight">
-              Barbers: your portfolio should follow <em className="text-brass">you</em>, not the salon.
-            </h2>
-            <p className="mt-4 max-w-xl text-muted">
-              Build a verified portfolio of your best cuts. Change shops and keep every photo and every review.
-            </p>
-            <Link href="/login" className="btn-primary mt-8">
-              Claim your profile →
+      {/* ── Browse by style ────────────────────────── */}
+      <section className="border-t border-line py-10">
+        <h2 className="text-2xl font-bold tracking-tight">Browse by style</h2>
+        <nav className="mt-5 flex flex-wrap gap-3" aria-label="Style categories">
+          {CATEGORIES.map((c) => (
+            <Link key={c.key} href={`/search?cat=${c.key}`} className="pill">
+              {c.label}
             </Link>
+          ))}
+        </nav>
+        <div className="-mx-5 mt-7 flex gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:thin]">
+          {ROW_STYLES.map((slug) => {
+            const s = bySlug.get(slug);
+            return s ? (
+              <div key={slug} className="w-24 shrink-0">
+                <StyleTile name={s.name} href={`/search?style=${slug}`} image={styleImage(slug)} />
+              </div>
+            ) : null;
+          })}
+        </div>
+      </section>
+
+      {/* ── Trust strip ────────────────────────────── */}
+      <section className="grid gap-3 rounded-2xl bg-subtle p-5 sm:grid-cols-3">
+        {[
+          { t: "Verified photos only", d: "Taken at the shop, confirmed by the customer" },
+          { t: "Ratings per haircut", d: "Great at fades ≠ great at scissor cuts" },
+          { t: "Portfolio follows the barber", d: "Change shops, keep every review" },
+        ].map((x) => (
+          <div key={x.t} className="flex gap-3">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ok text-xs font-bold text-white">✓</span>
+            <div>
+              <div className="font-semibold">{x.t}</div>
+              <div className="text-sm text-muted">{x.d}</div>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* ── Top barbers ────────────────────────────── */}
+      <section className="py-12">
+        <h2 className="text-3xl font-bold tracking-tight">Top barbers near you</h2>
+        {sections.map((sec) =>
+          sec ? (
+            <div key={sec.style.slug} className="mt-10">
+              <div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
+                <h3 className="text-xl font-bold">{sec.style.name}</h3>
+                {sec.total > 0 && (
+                  <Link href={`/search?style=${sec.style.slug}`} className="text-sm font-semibold text-accent hover:underline">
+                    See all {sec.total} →
+                  </Link>
+                )}
+              </div>
+              {sec.top.length === 0 ? (
+                <p className="py-6 text-muted">No verified {sec.style.name.toLowerCase()} work nearby yet.</p>
+              ) : (
+                <div className="divide-y divide-line">
+                  {sec.top.map((r) => {
+                    const [first, ...rest] = sec.thumbs.get(r.barberId) ?? [];
+                    return (
+                      <ListingCard
+                        key={r.barberId}
+                        result={r}
+                        style={sec.style}
+                        thumbUrl={first ? urls.get(first.image_path) : undefined}
+                        thumbSeed={sec.style.name + r.barberName}
+                        extraThumbs={rest.map((p, i) => ({ url: urls.get(p.image_path), seed: sec.style.name + r.barberName + i }))}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : null,
+        )}
+      </section>
+
+      {/* ── Barber banner ──────────────────────────── */}
+      <section className="mb-16 flex flex-col items-start gap-6 rounded-2xl bg-fg p-8 text-white md:flex-row md:items-center md:justify-between md:p-10">
+        <div className="flex items-start gap-5">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10">
+            <ScissorsIcon className="h-7 w-7" />
+          </span>
+          <div>
+            <h2 className="text-2xl font-bold">Are you a barber?</h2>
+            <p className="mt-1 text-white/70">Build a verified portfolio that moves with you, not the salon.</p>
           </div>
         </div>
+        <Link href="/login" className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-6 py-3 font-semibold text-fg hover:bg-white/90">
+          Claim your profile
+        </Link>
       </section>
     </main>
   );

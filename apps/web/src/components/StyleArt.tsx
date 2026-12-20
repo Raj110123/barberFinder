@@ -1,5 +1,4 @@
-// Placeholder artwork for photos without an image file (sample data).
-// Each style gets its own colour, so grids look designed rather than empty.
+// Placeholder artwork for photos without an image file (sample data): soft tint per style + scissors mark.
 
 function hash(text: string): number {
   let h = 0;
@@ -22,19 +21,13 @@ export function StyleArt({ label, sub, seed, compact = false }: { label: string;
   return (
     <div
       className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center"
-      style={{
-        background: `radial-gradient(130% 95% at 15% 0%, hsl(${h} 34% 27%), hsl(${(h + 35) % 360} 28% 11%) 72%)`,
-      }}
+      style={{ background: `linear-gradient(145deg, hsl(${h} 70% 95%), hsl(${(h + 30) % 360} 45% 86%))` }}
     >
-      <div
-        className="absolute inset-0 opacity-[0.08]"
-        style={{ backgroundImage: "repeating-linear-gradient(45deg, #fff 0 1px, transparent 1px 10px)" }}
-      />
-      <ScissorsIcon className={`relative text-brass/80 ${compact ? "h-5 w-5" : "mb-2 h-8 w-8"}`} />
+      <ScissorsIcon className={`text-fg/35 ${compact ? "h-6 w-6" : "mb-2 h-9 w-9"}`} />
       {!compact && (
         <>
-          <span className="relative font-display text-lg leading-tight text-bone">{label}</span>
-          {sub && <span className="relative mt-1 text-[0.68rem] uppercase tracking-[0.2em] text-bone/60">{sub}</span>}
+          <span className="text-base font-semibold leading-tight text-fg/80">{label}</span>
+          {sub && <span className="mt-1 text-[0.68rem] uppercase tracking-[0.18em] text-fg/50">{sub}</span>}
         </>
       )}
     </div>
