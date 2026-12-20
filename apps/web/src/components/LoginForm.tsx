@@ -28,7 +28,7 @@ export function LoginForm() {
 
   if (state === "sent") {
     return (
-      <div className="rounded-xl border border-ok/40 bg-ok/10 p-4 text-bone">
+      <div className="rounded-xl border border-ok/30 bg-ok-soft p-4 text-fg">
         Check <strong>{email}</strong> for a sign-in link. Open it in this same browser.
       </div>
     );
@@ -50,7 +50,7 @@ export function LoginForm() {
       >
         {state === "sending" ? "Sending…" : "Email me a sign-in link"}
       </button>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </form>
   );
 }

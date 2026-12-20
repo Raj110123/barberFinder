@@ -1,8 +1,9 @@
-// Barber profile: cover, stats, current shop, ratings per style, verified portfolio, shop history.
+// Barber profile: details, portfolio grouped by style in accordions, shop card on the right.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PhotoTile } from "@/components/PhotoTile";
-import { Rating, Stars } from "@/components/Rating";
+import { Rating, StarBadge } from "@/components/Rating";
+import { PromiseCard } from "@/components/SideCards";
 import { directionsUrl, formatDate } from "@/lib/format";
 import { getPhotoUrls } from "@/lib/photos";
 import { createClient } from "@/lib/supabase/server";
@@ -90,164 +91,121 @@ export default async function BarberPage({
   ]);
 
   const styleById = new Map((styles ?? []).map((s) => [s.id as string, s as { id: string; slug: string; name: string }]));
-  const activeStyle = (styles ?? []).find((s) => s.slug === styleFilter) as { id: string; slug: string; name: string } | undefined;
   const sortedStats = [...(stats ?? [])].sort((a, b) => b.verified_photo_count - a.verified_photo_count);
   const allPhotos = photos ?? [];
-  const shownPhotos = allPhotos.filter((p) => !activeStyle || p.photo_styles.some((ps) => ps.style_id === activeStyle.id));
-  const photoUrls = await getPhotoUrls(supabase, shownPhotos.map((p) => p.image_path));
+  const urls = await getPhotoUrls(supabase, allPhotos.map((p) => p.image_path));
   const allRatings = allPhotos.flatMap((p) => p.reviews.map((r) => r.rating));
   const overall = allRatings.length ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length : null;
-  const activeStat = activeStyle ? sortedStats.find((s) => s.style_id === activeStyle.id) : undefined;
+  const openSlug = styleFilter ?? (sortedStats[0] ? styleById.get(sortedStats[0].style_id)?.slug : undefined);
   const shop = barber.shop;
   const firstName = barber.name.split(" ")[0];
 
   return (
-    <main>
-      {/* ── Cover ─────────────────────────────────────── */}
-      <div className="relative h-44 overflow-hidden border-b border-line md:h-56">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(70% 120% at 10% 0%, rgb(201 162 91 / 0.28), transparent 60%), radial-gradient(60% 120% at 90% 100%, rgb(39 70 138 / 0.25), transparent 60%), #141210",
-          }}
-        />
-        <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(45deg, #fff 0 1px, transparent 1px 12px)" }} />
-        <div className="barber-pole absolute inset-y-0 right-10 w-3 opacity-70" aria-hidden />
-      </div>
+    <main className="mx-auto grid max-w-7xl gap-10 px-5 py-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0">
+        <nav className="text-sm text-muted">
+          <Link href="/" className="hover:text-fg">
+            Home
+          </Link>{" "}
+          /{" "}
+          <Link href="/search" className="hover:text-fg">
+            Barbers
+          </Link>{" "}
+          / <span className="text-fg">{barber.name}</span>
+        </nav>
 
-      <div className="mx-auto max-w-6xl px-5">
-        {/* ── Header ────────────────────────────────── */}
-        <div className="-mt-14 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-          <div className="rise flex items-end gap-5">
-            <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-char font-display text-4xl text-brass ring-4 ring-ink">
-              {initials(barber.name)}
-            </div>
-            <div className="pb-1">
-              <h1 className="font-display text-4xl tracking-tight md:text-5xl">{barber.name}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-                {overall !== null && (
-                  <span className="inline-flex items-center gap-2">
-                    <Stars value={overall} />
-                    <span className="text-bone">{overall.toFixed(1)}</span> overall
+        {/* Header */}
+        <div className="mt-6 flex items-center gap-5">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-2xl font-bold text-accent">
+            {initials(barber.name)}
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold tracking-tight">{barber.name}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.95rem] text-muted">
+              {overall !== null && (
+                <span className="inline-flex items-center gap-1.5">
+                  <StarBadge />
+                  <span className="underline decoration-dotted underline-offset-[5px]">
+                    {overall.toFixed(2)} ({allRatings.length} reviews)
                   </span>
-                )}
-                {barber.instagram_handle && (
-                  <a
-                    href={`https://instagram.com/${barber.instagram_handle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-bone underline decoration-brass/60 underline-offset-4 hover:decoration-brass"
-                  >
-                    @{barber.instagram_handle}
-                  </a>
-                )}
-              </div>
+                </span>
+              )}
+              {barber.instagram_handle && (
+                <a href={`https://instagram.com/${barber.instagram_handle}`} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">
+                  @{barber.instagram_handle}
+                </a>
+              )}
             </div>
           </div>
-
-          {shop ? (
-            <div className="rise card p-5 md:w-80" style={{ animationDelay: "80ms" }}>
-              <p className="eyebrow">Cutting at</p>
-              <div className="mt-2 font-display text-xl">{shop.name}</div>
-              <div className="mt-1 text-sm text-muted">
-                {shop.address}, {shop.city}
-              </div>
-              {shop.phone && <div className="mt-1 text-sm text-muted">{shop.phone}</div>}
-              <a href={directionsUrl(shop.name, shop.address, shop.city)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-4 w-full">
-                Get directions
-              </a>
-            </div>
-          ) : (
-            <div className="text-sm text-muted">Not currently at a shop</div>
-          )}
         </div>
 
-        {barber.bio && <p className="mt-8 max-w-2xl font-display text-xl italic text-bone/90">“{barber.bio}”</p>}
+        {barber.bio && <p className="mt-6 max-w-2xl text-lg text-fg/80">{barber.bio}</p>}
 
-        {/* ── Stats ─────────────────────────────────── */}
-        <dl className="mt-10 grid grid-cols-3 gap-4 border-y border-line py-6 md:max-w-2xl">
-          {[
-            { v: allPhotos.length, l: "verified cuts" },
-            { v: allRatings.length, l: "reviews" },
-            { v: sortedStats.length, l: "styles" },
-          ].map((s) => (
-            <div key={s.l}>
-              <dd className="font-display text-4xl">{s.v}</dd>
-              <dt className="text-sm text-muted">{s.l}</dt>
-            </div>
-          ))}
-        </dl>
+        <div className="mt-6 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full bg-ok-soft px-3 py-1.5 font-semibold text-ok">✓ {allPhotos.length} verified cuts</span>
+          <span className="rounded-full bg-subtle px-3 py-1.5">{sortedStats.length} styles</span>
+          <span className="rounded-full bg-subtle px-3 py-1.5">{allRatings.length} reviews</span>
+        </div>
 
-        {/* ── Styles ────────────────────────────────── */}
+        {/* Portfolio by style (accordions) */}
         <section className="mt-12">
-          <p className="eyebrow">Specialties</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/barbers/${id}`} className={`chip ${!activeStyle ? "chip-active" : ""}`}>
-              All styles
-            </Link>
+          <h2 className="text-3xl font-bold tracking-tight">Portfolio</h2>
+          <p className="mt-1 text-muted">Only verified photos: taken at the shop and confirmed by the customer.</p>
+
+          <div className="mt-6 space-y-3">
+            {sortedStats.length === 0 && <p className="text-muted">No verified photos yet.</p>}
             {sortedStats.map((s) => {
               const st = styleById.get(s.style_id);
               if (!st) return null;
-              const active = activeStyle?.id === st.id;
+              const stylePhotos = allPhotos.filter((p) => p.photo_styles.some((ps) => ps.style_id === st.id));
               return (
-                <Link key={s.style_id} href={`/barbers/${id}?style=${st.slug}`} className={`chip ${active ? "chip-active" : ""}`}>
-                  {st.name}
-                  <span className={active ? "text-ink/70" : "text-muted"}>
-                    {s.verified_photo_count} · ★ {s.avg_rating === null ? "–" : Number(s.avg_rating).toFixed(1)}
-                  </span>
-                </Link>
+                <details key={st.id} open={st.slug === openSlug} className="group rounded-2xl border border-line bg-white open:shadow-sm">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 [&::-webkit-details-marker]:hidden">
+                    <span className="text-base font-medium uppercase tracking-[0.2em] md:text-lg">{st.name}</span>
+                    <span className="flex items-center gap-4">
+                      <span className="hidden text-sm text-muted sm:inline">
+                        {s.verified_photo_count} {s.verified_photo_count === 1 ? "cut" : "cuts"}
+                      </span>
+                      <span className="text-2xl font-light leading-none transition-transform group-open:rotate-45">+</span>
+                    </span>
+                  </summary>
+                  <div className="border-t border-line px-6 pb-6 pt-5">
+                    <Rating value={s.avg_rating} count={s.review_count} />
+                    <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+                      {stylePhotos.map((p) => (
+                        <PhotoTile
+                          key={p.id}
+                          imageUrl={urls.get(p.image_path)}
+                          styleNames={p.photo_styles.map((ps) => styleById.get(ps.style_id)?.name ?? "")}
+                          hairType={p.hair_type}
+                          takenAt={p.taken_at}
+                          rating={p.reviews[0]?.rating ?? null}
+                          comment={p.reviews[0]?.comment ?? null}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </details>
               );
             })}
           </div>
         </section>
 
-        {/* ── Portfolio ─────────────────────────────── */}
-        <section className="mt-10">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-display text-3xl tracking-tight">{activeStyle ? `${activeStyle.name} portfolio` : "Portfolio"}</h2>
-            {activeStat && <Rating value={activeStat.avg_rating} count={activeStat.review_count} />}
-          </div>
-          <p className="mt-1 text-sm text-muted">Only verified photos: taken at the shop and confirmed by the customer.</p>
-
-          {shownPhotos.length === 0 ? (
-            <p className="mt-8 text-muted">No verified photos yet.</p>
-          ) : (
-            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {shownPhotos.map((p, i) => (
-                <div key={p.id} className="rise" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
-                  <PhotoTile
-                    imageUrl={photoUrls.get(p.image_path)}
-                    styleNames={p.photo_styles.map((ps) => styleById.get(ps.style_id)?.name ?? "")}
-                    hairType={p.hair_type}
-                    takenAt={p.taken_at}
-                    rating={p.reviews[0]?.rating ?? null}
-                    comment={p.reviews[0]?.comment ?? null}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ── Shop history ──────────────────────────── */}
+        {/* Shop history */}
         {history && history.length > 0 && (
-          <section className="mb-20 mt-16">
-            <p className="eyebrow">Career</p>
-            <h2 className="mt-3 font-display text-3xl tracking-tight">Where {firstName} has cut</h2>
+          <section className="mb-10 mt-14">
+            <h2 className="text-2xl font-bold tracking-tight">Where {firstName} has worked</h2>
             <p className="mt-1 text-sm text-muted">The portfolio follows the barber, not the salon.</p>
-            <ol className="mt-6 space-y-0 border-l border-line pl-6">
+            <ol className="mt-6 border-l-2 border-line pl-6">
               {history.map((h, i) => (
                 <li key={i} className="relative pb-6 last:pb-0">
-                  <span
-                    className={`absolute -left-[1.85rem] top-1.5 h-3 w-3 rounded-full ring-4 ring-ink ${h.ended_at ? "bg-line" : "bg-brass"}`}
-                  />
-                  <div className="font-medium">
+                  <span className={`absolute -left-[1.95rem] top-1 h-3.5 w-3.5 rounded-full ring-4 ring-white ${h.ended_at ? "bg-line" : "bg-accent"}`} />
+                  <div className="font-semibold">
                     {h.shop?.name}
-                    <span className="text-muted">, {h.shop?.city}</span>
+                    <span className="font-normal text-muted">, {h.shop?.city}</span>
                   </div>
                   <div className="text-sm text-muted">
-                    {formatDate(h.started_at)} – {h.ended_at ? formatDate(h.ended_at) : <span className="text-brass">present</span>}
+                    {formatDate(h.started_at)} – {h.ended_at ? formatDate(h.ended_at) : <span className="font-medium text-accent">present</span>}
                   </div>
                 </li>
               ))}
@@ -255,6 +213,26 @@ export default async function BarberPage({
           </section>
         )}
       </div>
+
+      {/* Right column */}
+      <aside className="space-y-5 self-start lg:sticky lg:top-28">
+        {shop ? (
+          <div className="card p-6">
+            <p className="eyebrow">Cutting at</p>
+            <div className="mt-2 text-xl font-bold">{shop.name}</div>
+            <div className="mt-1 text-[0.95rem] text-muted">
+              {shop.address}, {shop.city}
+            </div>
+            {shop.phone && <div className="mt-1 text-[0.95rem] text-muted">{shop.phone}</div>}
+            <a href={directionsUrl(shop.name, shop.address, shop.city)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 w-full">
+              Get directions
+            </a>
+          </div>
+        ) : (
+          <div className="card p-6 text-muted">Not currently at a shop</div>
+        )}
+        <PromiseCard />
+      </aside>
     </main>
   );
 }

@@ -41,10 +41,10 @@ export default async function DashboardPage() {
 
   const header = (
     <div className="flex items-center justify-between">
-      <h1 className="font-display text-4xl tracking-tight">{barber ? barber.name : "Barber dashboard"}</h1>
+      <h1 className="text-4xl font-bold tracking-tight">{barber ? barber.name : "Barber dashboard"}</h1>
       <form action="/auth/signout" method="post" className="flex items-center gap-3 text-sm text-muted">
         <span>{user.email}</span>
-        <button className="underline hover:text-bone">Sign out</button>
+        <button className="underline hover:text-fg">Sign out</button>
       </form>
     </div>
   );
@@ -86,18 +86,18 @@ export default async function DashboardPage() {
             <span className="text-warn">Not linked to a shop yet</span>
           )}
         </span>
-        <Link href={`/barbers/${barber.id}`} className="font-medium text-bone underline decoration-brass/60 underline-offset-4">
+        <Link href={`/barbers/${barber.id}`} className="font-medium text-fg underline decoration-accent/50 underline-offset-4">
           View public profile
         </Link>
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="font-display text-2xl tracking-tight">Profile</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Profile</h2>
         <BarberProfileForm barber={barber} />
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="font-display text-2xl tracking-tight">Upload a cut</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Upload a cut</h2>
         <p className="text-sm text-muted">
           Take the photo at your shop so it can be location-verified. It goes public once the customer confirms it.
         </p>
@@ -105,7 +105,7 @@ export default async function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-display text-2xl tracking-tight">
+        <h2 className="text-2xl font-bold tracking-tight">
           Your photos{" "}
           <span className="text-sm font-normal text-muted">
             {photos?.length ?? 0} total · {verifiedCount} verified (public)

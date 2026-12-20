@@ -1,183 +1,186 @@
-// Search results: barbers near a point with verified photos of the chosen style,
-// each with a strip of their latest photos of that style.
+// Search: big search box, category / style / hair-type pills, then ranked barbers for the chosen style.
 import Link from "next/link";
-import { Rating } from "@/components/Rating";
-import { SearchForm } from "@/components/SearchForm";
-import { StyleArt } from "@/components/StyleArt";
-import { DEFAULT_LOCATION, DEFAULT_RADIUS_KM, isHairType } from "@/lib/constants";
-import { formatDistance } from "@/lib/format";
+import { ListingCard } from "@/components/ListingCard";
+import { StyleTile } from "@/components/StyleTile";
+import { DEFAULT_RADIUS_KM, HAIR_TYPES, isHairType } from "@/lib/constants";
+import { capitalize } from "@/lib/format";
+import { getOrigin } from "@/lib/location";
 import { getPhotoUrls } from "@/lib/photos";
+import { latestPhotos, searchBarbers } from "@/lib/search";
+import { CATEGORIES, categoryOf, matchStyles, styleImage } from "@/lib/styles";
 import { createClient } from "@/lib/supabase/server";
 import type { BarberSearchResult } from "@/types";
 
-type Params = { style?: string; hair?: string; lat?: string; lng?: string; radius?: string };
-type StripPhoto = { id: string; image_path: string; hair_type: string | null; barber_id: string };
-
-const STRIP_SIZE = 4;
-
-function parseCoord(value: string | undefined, max: number): number | undefined {
-  const n = value === undefined ? NaN : Number(value);
-  return Number.isFinite(n) && Math.abs(n) <= max ? n : undefined;
-}
+type Params = { q?: string; style?: string; cat?: string; hair?: string; lat?: string; lng?: string; radius?: string };
+type StyleRow = { id: string; slug: string; name: string };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const lat = parseCoord(params.lat, 90);
-  const lng = parseCoord(params.lng, 180);
-  const usingDefault = lat === undefined || lng === undefined;
-  const origin = usingDefault ? DEFAULT_LOCATION : { lat, lng };
+  const origin = await getOrigin(params);
   const hair = isHairType(params.hair) ? params.hair : undefined;
   const radiusKm = Math.min(Math.max(Number(params.radius) || DEFAULT_RADIUS_KM, 1), 100);
 
   const supabase = await createClient();
-  const { data: styles } = await supabase.from("styles").select("id, slug, name").order("name");
-  const style = styles?.find((s) => s.slug === params.style) as { id: string; slug: string; name: string } | undefined;
+  const { data } = await supabase.from("styles").select("id, slug, name").order("name");
+  const styles = (data ?? []) as StyleRow[];
+
+  // Which style? Explicit ?style=, else typed text (?q=) if it matches exactly one.
+  let style = styles.find((s) => s.slug === params.style);
+  const matches = !style && params.q ? matchStyles(styles, params.q) : [];
+  if (!style && matches.length === 1) style = matches[0];
+
+  // Category: explicit ?cat=, else the chosen style's, else the one all typed matches share.
+  const matchCats = [...new Set(matches.map((m) => categoryOf(m.slug)))];
+  const cat = (CATEGORIES.find((c) => c.key === params.cat)?.key ??
+    (style ? categoryOf(style.slug) : matchCats.length === 1 ? matchCats[0] : undefined)) as string | undefined;
+  const catStyles = cat ? styles.filter((s) => categoryOf(s.slug) === cat) : styles;
+
+  // Link builder that keeps the other filters.
+  const link = (changes: Partial<Params>) => {
+    const next: Record<string, string | undefined> = {
+      style: style?.slug,
+      cat,
+      hair,
+      lat: params.lat,
+      lng: params.lng,
+      radius: params.radius,
+      ...changes,
+    };
+    const qs = new URLSearchParams(Object.entries(next).filter((e): e is [string, string] => !!e[1]));
+    return `/search?${qs}`;
+  };
 
   let results: BarberSearchResult[] = [];
   let error: string | null = null;
-  const strips = new Map<string, StripPhoto[]>();
+  let thumbs = new Map<string, { image_path: string }[]>();
   let urls = new Map<string, string>();
-
   if (style) {
-    const { data, error: rpcError } = await supabase.rpc("search_barbers", {
-      p_style_slug: style.slug,
-      p_lat: origin.lat,
-      p_lng: origin.lng,
-      p_radius_m: radiusKm * 1000,
-      p_hair_type: hair ?? null,
-    });
-    if (rpcError) error = rpcError.message;
-    results = (data ?? []).map((r: Record<string, unknown>) => ({
-      barberId: r.barber_id as string,
-      barberName: r.barber_name as string,
-      shopId: r.shop_id as string,
-      shopName: r.shop_name as string,
-      shopAddress: r.shop_address as string,
-      distanceM: Number(r.distance_m),
-      verifiedPhotoCount: Number(r.verified_photo_count),
-      reviewCount: Number(r.review_count),
-      avgRating: r.avg_rating === null ? null : Number(r.avg_rating),
-      score: Number(r.score),
-    }));
-
-    // Latest photos of this style for all result barbers, in one query.
-    if (results.length > 0) {
-      let q = supabase
-        .from("photos")
-        .select("id, image_path, hair_type, barber_id, photo_styles!inner(style_id)")
-        .in("barber_id", results.map((r) => r.barberId))
-        .eq("verified", true)
-        .eq("photo_styles.style_id", style.id)
-        .order("taken_at", { ascending: false })
-        .limit(results.length * 8);
-      if (hair) q = q.eq("hair_type", hair);
-      const { data: photos } = await q.returns<StripPhoto[]>();
-      for (const p of photos ?? []) {
-        const list = strips.get(p.barber_id) ?? [];
-        if (list.length < STRIP_SIZE) strips.set(p.barber_id, [...list, p]);
-      }
-      urls = await getPhotoUrls(supabase, [...strips.values()].flat().map((p) => p.image_path));
-    }
+    ({ results, error } = await searchBarbers(supabase, { styleSlug: style.slug, lat: origin.lat, lng: origin.lng, radiusKm, hair }));
+    thumbs = await latestPhotos(supabase, { barberIds: results.map((r) => r.barberId), styleId: style.id, perBarber: 4, hair });
+    urls = await getPhotoUrls(supabase, [...thumbs.values()].flat().map((p) => p.image_path));
   }
 
-  // Same search with a bigger radius, for the "no results" link.
-  const wider = new URLSearchParams(
-    Object.entries({ ...params, radius: String(Math.min(radiusKm * 2, 100)) }).filter(
-      (e): e is [string, string] => typeof e[1] === "string",
-    ),
-  );
-
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10">
-      <div className="card p-4 md:p-5">
-        <SearchForm styles={styles ?? []} initial={{ style: params.style, hair, lat, lng }} />
+    <main className="mx-auto max-w-5xl px-5 py-10">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-lg">
+          Barbers near <span className="font-semibold">{origin.label}</span>
+          <span className="text-muted"> · within {radiusKm} km</span>
+        </p>
+        {style && (
+          <Link href="/search" className="btn-primary px-5 py-2.5 text-sm">
+            Clear filters
+          </Link>
+        )}
       </div>
 
-      {!style ? (
-        <p className="mt-12 text-muted">Choose a haircut to see barbers who do it.</p>
-      ) : (
-        <>
-          <div className="rise mt-12">
-            <p className="eyebrow">
-              {results.length} {results.length === 1 ? "barber" : "barbers"} · within {radiusKm} km of{" "}
-              {usingDefault ? DEFAULT_LOCATION.label : "you"}
-            </p>
-            <h1 className="mt-3 font-display text-5xl tracking-tight md:text-6xl">
-              {style.name}
-              {hair && <span className="text-muted"> on {hair} hair</span>}
-            </h1>
-            <p className="mt-3 text-sm text-muted">Ranked by rating for this style, weighted by how many reviews back it up.</p>
-          </div>
+      {/* Big search box */}
+      <form action="/search" className="relative mt-6">
+        <input
+          name="q"
+          defaultValue={params.q ?? style?.name ?? ""}
+          placeholder="Search haircuts…"
+          className="h-16 w-full rounded-xl border-2 border-line bg-white pl-6 pr-14 text-lg placeholder:text-[#9a9a9a] focus:border-fg focus:outline-none"
+        />
+        <button className="absolute right-4 top-1/2 -translate-y-1/2 text-accent" aria-label="Search">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </button>
+      </form>
 
-          {error && <p className="mt-8 text-red-400">Search failed: {error}</p>}
+      {/* Category pills */}
+      <nav className="mt-6 flex flex-wrap gap-3" aria-label="Style categories">
+        <Link href={link({ cat: undefined, style: undefined })} className={`pill ${!cat ? "pill-active" : ""}`}>
+          All styles
+        </Link>
+        {CATEGORIES.map((c) => (
+          <Link key={c.key} href={link({ cat: c.key, style: undefined })} className={`pill ${cat === c.key ? "pill-active" : ""}`}>
+            {c.label}
+          </Link>
+        ))}
+      </nav>
 
-          {!error && results.length === 0 && (
-            <div className="card mt-8 p-8 text-center">
-              <p className="font-display text-2xl">No verified {style.name.toLowerCase()} photos nearby yet.</p>
-              {radiusKm < 100 && (
-                <Link href={`/search?${wider}`} className="btn-primary mt-6">
-                  Search {Math.min(radiusKm * 2, 100)} km instead
-                </Link>
-              )}
+      {/* Style chips within the category */}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {catStyles.map((s) => (
+          <Link key={s.slug} href={link({ style: s.slug })} className={`chip ${style?.slug === s.slug ? "chip-active" : ""}`}>
+            {s.name}
+          </Link>
+        ))}
+      </div>
+
+      {/* Hair type */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+        <span className="mr-1 text-muted">Hair type:</span>
+        <Link href={link({ hair: undefined })} className={`chip px-3 py-1 ${!hair ? "chip-active" : ""}`}>
+          Any
+        </Link>
+        {HAIR_TYPES.map((h) => (
+          <Link key={h} href={link({ hair: h })} className={`chip px-3 py-1 ${hair === h ? "chip-active" : ""}`}>
+            {capitalize(h)}
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-10 border-t border-line pt-8">
+        {!style ? (
+          <>
+            {params.q && matches.length === 0 && (
+              <p className="mb-6 text-muted">
+                No style matches “{params.q}”. Pick one below.
+              </p>
+            )}
+            <h1 className="text-3xl font-bold tracking-tight">{params.q && matches.length > 1 ? `Styles matching “${params.q}”` : "Select a style"}</h1>
+            <div className="mt-8 grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-6">
+              {(matches.length > 1 ? matches : catStyles).map((s) => (
+                <StyleTile key={s.slug} name={s.name} href={link({ style: s.slug })} image={styleImage(s.slug)} />
+              ))}
             </div>
-          )}
+          </>
+        ) : (
+          <>
+            <h1 className="text-4xl font-bold tracking-tight">
+              {style.name}
+              {hair && <span className="text-muted"> · {hair} hair</span>}
+            </h1>
+            <p className="mt-2 text-muted">
+              {results.length} {results.length === 1 ? "barber" : "barbers"}, ranked by rating for this style, weighted by how many reviews back it up.
+            </p>
 
-          <ol className="mt-8 space-y-4">
-            {results.map((r, i) => {
-              const strip = strips.get(r.barberId) ?? [];
-              return (
-                <li key={r.barberId} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-                  <Link
-                    href={`/barbers/${r.barberId}?style=${style.slug}`}
-                    className="group card flex flex-col gap-5 p-5 transition-colors hover:border-brass/50 md:flex-row md:items-center md:p-6"
-                  >
-                    <div className="flex flex-1 gap-5">
-                      <span className={`font-display text-5xl leading-none ${i === 0 ? "text-brass" : "text-line"}`}>
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <h2 className="font-display text-2xl tracking-tight group-hover:text-brass-light">{r.barberName}</h2>
-                        <div className="mt-1 truncate text-sm text-muted">
-                          {r.shopName} · {r.shopAddress}
-                        </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                          <Rating value={r.avgRating} count={r.reviewCount} />
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                          <span className="rounded-full bg-ok/10 px-2.5 py-1 text-ok ring-1 ring-ok/30">
-                            ✓ {r.verifiedPhotoCount} verified {r.verifiedPhotoCount === 1 ? "cut" : "cuts"}
-                          </span>
-                          <span className="rounded-full bg-char px-2.5 py-1 text-muted ring-1 ring-line">
-                            📍 {formatDistance(r.distanceM)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+            {error && <p className="mt-6 text-red-600">Search failed: {error}</p>}
 
-                    {strip.length > 0 && (
-                      <div className="grid grid-cols-4 gap-2 md:w-[22rem]">
-                        {strip.map((p) => {
-                          const url = urls.get(p.image_path);
-                          return (
-                            <div key={p.id} className="relative aspect-square overflow-hidden rounded-lg ring-1 ring-line">
-                              {url ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={url} alt={style.name} loading="lazy" className="h-full w-full object-cover" />
-                              ) : (
-                                <StyleArt label={style.name} seed={style.name + p.hair_type} compact />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+            {!error && results.length === 0 && (
+              <div className="mt-8 rounded-2xl bg-subtle p-10 text-center">
+                <p className="text-xl font-semibold">No verified {style.name.toLowerCase()} work nearby yet.</p>
+                {radiusKm < 100 && (
+                  <Link href={link({ radius: String(Math.min(radiusKm * 2, 100)) })} className="btn-primary mt-6">
+                    Search {Math.min(radiusKm * 2, 100)} km instead
                   </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
+                )}
+              </div>
+            )}
+
+            <div className="divide-y divide-line">
+              {results.map((r) => {
+                const photos = thumbs.get(r.barberId) ?? [];
+                const [first, ...rest] = photos;
+                return (
+                  <ListingCard
+                    key={r.barberId}
+                    result={r}
+                    style={style!}
+                    thumbUrl={first ? urls.get(first.image_path) : undefined}
+                    thumbSeed={style!.name + r.barberName}
+                    extraThumbs={rest.map((p, i) => ({ url: urls.get(p.image_path), seed: style!.name + r.barberName + i }))}
+                  />
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </main>
   );
 }
