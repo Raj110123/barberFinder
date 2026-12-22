@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BarberProfileForm } from "@/components/BarberProfileForm";
 import { ClaimBarber } from "@/components/ClaimBarber";
 import { PhotoTile } from "@/components/PhotoTile";
+import { SendToCustomer } from "@/components/SendToCustomer";
 import { UploadPhoto } from "@/components/UploadPhoto";
 import { getPhotoUrls } from "@/lib/photos";
 import { createClient } from "@/lib/supabase/server";
@@ -116,24 +117,25 @@ export default async function DashboardPage() {
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {photos.map((p) => (
-              <PhotoTile
-                key={p.id}
-                imageUrl={urls.get(p.image_path)}
-                verified={p.verified}
-                note={
-                  p.verified
-                    ? undefined
-                    : [
-                        p.location_verified ? "📍 Taken at your shop" : "📍 Not taken at your shop",
-                        p.customer_confirmed_at ? "Customer confirmed" : "Waiting for customer",
-                      ].join(" · ")
-                }
-                styleNames={p.photo_styles.map((ps) => styleName.get(ps.style_id) ?? "")}
-                hairType={p.hair_type}
-                takenAt={p.taken_at}
-                rating={null}
-                comment={null}
-              />
+              <div key={p.id}>
+                <PhotoTile
+                  imageUrl={urls.get(p.image_path)}
+                  verified={p.verified}
+                  note={
+                    p.verified
+                      ? undefined
+                      : p.customer_confirmed_at
+                        ? "Customer confirmed, but not together, so not counted"
+                        : "Waiting for customer"
+                  }
+                  styleNames={p.photo_styles.map((ps) => styleName.get(ps.style_id) ?? "")}
+                  hairType={p.hair_type}
+                  takenAt={p.taken_at}
+                  rating={null}
+                  comment={null}
+                />
+                {!p.customer_confirmed_at && <SendToCustomer photoId={p.id} barberName={barber.name} />}
+              </div>
             ))}
           </div>
         )}
