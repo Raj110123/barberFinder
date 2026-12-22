@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="Barber Finder: find a barber who's already nailed your cut">
+  <defs>
+    <clipPath id="pole"><rect x="944" y="82" width="72" height="176" rx="12"/></clipPath>
+    <clipPath id="frame"><rect width="1200" height="340" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="340" fill="#141414"/>
+    <circle cx="980" cy="170" r="230" fill="#5b3fd9" opacity="0.22"/>
+    <circle cx="980" cy="170" r="160" fill="#5b3fd9" opacity="0.3"/>
+  </g>
+  <g font-family="'DM Sans','Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="72" y="104" fill="#b9abff" font-size="20" font-weight="600" letter-spacing="4">BARBER FINDER</text>
+    <text x="72" y="166" fill="#ffffff" font-size="50" font-weight="700">Find a barber who's</text>
+    <text x="72" y="224" fill="#ffffff" font-size="50" font-weight="700">already nailed your cut.</text>
+    <text x="72" y="272" fill="#c9c9c9" font-size="22">Search by haircut, not by salon. See verified work first.</text>
+  </g>
+  <g clip-path="url(#pole)">
+    <rect x="944" y="82" width="72" height="176" fill="#ffffff"/>
+    <g stroke-width="16">
+      <g stroke="#d6334c"><path d="M930 122 1030 62M930 192 1030 132M930 262 1030 202M930 332 1030 272"/></g>
+      <g stroke="#2f5fd0"><path d="M930 157 1030 97M930 227 1030 167M930 297 1030 237"/></g>
+    </g>
+  </g>
+  <rect x="932" y="62" width="96" height="22" rx="8" fill="#ffffff"/>
+  <rect x="932" y="256" width="96" height="22" rx="8" fill="#ffffff"/>
+</svg>
